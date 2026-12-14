@@ -1,5 +1,7 @@
 import json
+import re
 import chardet
+from difflib import get_close_matches
 from loguru import logger
 
 # This class will only prepare the payload for the live2d model
@@ -162,12 +164,26 @@ class Live2dModel:
             if str_to_check[i] != "[":
                 i += 1
                 continue
+            matched = False
             for key in self.emo_map.keys():
                 emo_tag = f"[{key}]"
                 if str_to_check[i : i + len(emo_tag)] == emo_tag:
                     expression_list.append(self.emo_map[key])
                     i += len(emo_tag) - 1
+                    matched = True
                     break
+            if not matched:
+                # Fuzzy near-match for single-word tags, e.g. [happyness] -> happy
+                close_idx = str_to_check.find("]", i + 1)
+                if close_idx != -1:
+                    token = str_to_check[i + 1 : close_idx]
+                    if re.fullmatch(r"\w+", token):
+                        matches = get_close_matches(
+                            token, list(self.emo_map.keys()), n=1, cutoff=0.75
+                        )
+                        if matches:
+                            expression_list.append(self.emo_map[matches[0]])
+                            i = close_idx
             i += 1
         return expression_list
 
@@ -191,4 +207,7 @@ class Live2dModel:
                 end_index = start_index + len(lower_key)
                 target_str = target_str[:start_index] + target_str[end_index:]
                 lower_str = lower_str[:start_index] + lower_str[end_index:]
+        # Also strip single-word bracketed tags that are near-matches but not
+        # exact keys (e.g. [happyness]); multi-word brackets are kept.
+        target_str = re.sub(r"\[\w+\]", "", target_str)
         return target_str

@@ -1,3 +1,4 @@
+import re
 from typing import AsyncIterator, Tuple, Callable, List, Union, Dict, Any
 from functools import wraps
 from .output_types import Actions, SentenceOutput, DisplayText
@@ -131,6 +132,11 @@ def display_processor():
                 ):
                     sentence, actions = item
                     text = sentence.text
+                    # Strip single-word bracketed emotion tags (e.g. [happy])
+                    # from the display text. Multi-word brackets like
+                    # "[sighs softly]" are intentional narration and are kept.
+                    text = re.sub(r"\[\w+\]", "", text)
+                    text = re.sub(r"  +", " ", text)
                     # Handle think tag states
                     for tag in sentence.tags:
                         if tag.name == "think":
